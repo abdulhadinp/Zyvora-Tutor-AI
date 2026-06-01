@@ -1,7 +1,7 @@
 import { notFound } from 'next/navigation';
 import { ChatWorkspace } from '@/components/chat/ChatWorkspace';
+import { PROFILE_BASE_COLUMNS, mapProfileRowToUserProfile, type ProfileBaseRow } from '@/lib/profile';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
-import type { UserProfile } from '@/types';
 
 interface ChatPageProps {
   searchParams?: Promise<Record<string, string | string[] | undefined>>;
@@ -18,8 +18,12 @@ export default async function ChatPage({ searchParams }: ChatPageProps) {
     notFound();
   }
 
-  const { data: profileData } = await supabase.from('profiles').select('*').eq('id', user.id).single();
-  const profile = profileData as UserProfile;
+  const { data: profileData } = await supabase.from('profiles').select(PROFILE_BASE_COLUMNS).eq('id', user.id).single();
+  const profile = mapProfileRowToUserProfile(profileData as ProfileBaseRow | null, user.id, user.user_metadata as Record<string, unknown>);
+
+  if (!profile) {
+    notFound();
+  }
 
   if (profile.class === 'Plus2' && !profile.stream) {
     return (

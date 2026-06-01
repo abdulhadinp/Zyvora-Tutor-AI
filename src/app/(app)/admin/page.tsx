@@ -1,4 +1,5 @@
 import { Card } from '@/components/ui/Card';
+import { PROFILE_BASE_COLUMNS, mapProfileRowToUserProfile, type ProfileBaseRow } from '@/lib/profile';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import type { Conversation, ProgressRecord, UserProfile } from '@/types';
 
@@ -8,8 +9,16 @@ export default async function AdminPage() {
     data: { user }
   } = await supabase.auth.getUser();
 
-  const { data: profileData } = await supabase.from('profiles').select('*').eq('id', user?.id ?? '').single();
-  const profile = profileData as UserProfile;
+  const { data: profileData } = await supabase.from('profiles').select(PROFILE_BASE_COLUMNS).eq('id', user?.id ?? '').single();
+  const profile = mapProfileRowToUserProfile(
+    profileData as ProfileBaseRow | null,
+    user?.id ?? '',
+    user?.user_metadata as Record<string, unknown> | undefined
+  );
+
+  if (!profile) {
+    return null;
+  }
 
   if (profile.role !== 'admin') {
     return (
@@ -21,7 +30,7 @@ export default async function AdminPage() {
   }
 
   const [{ data: usersData }, { data: conversationsData }, { data: progressData }] = await Promise.all([
-    supabase.from('profiles').select('*').order('created_at', { ascending: false }).limit(20),
+    supabase.from('profiles').select(PROFILE_BASE_COLUMNS).order('created_at', { ascending: false }).limit(20),
     supabase.from('conversations').select('*').order('updated_at', { ascending: false }).limit(20),
     supabase.from('progress').select('*').order('last_studied_at', { ascending: false }).limit(20)
   ]);
@@ -61,7 +70,7 @@ export default async function AdminPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200 bg-white">
-              {((usersData ?? []) as UserProfile[]).map((userItem) => (
+              {((usersData ?? []) as unknown as UserProfile[]).map((userItem) => (
                 <tr key={userItem.id}>
                   <td className="px-4 py-3 font-medium text-slate-900">{userItem.full_name}</td>
                   <td className="px-4 py-3 text-slate-600">{userItem.class}</td>

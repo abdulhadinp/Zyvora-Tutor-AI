@@ -6,6 +6,7 @@ import { toast } from 'react-hot-toast';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
+import { PROFILE_BASE_COLUMNS, mapProfileRowToUserProfile, type ProfileBaseRow } from '@/lib/profile';
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 import type { UserClass, UserProfile, UserStream } from '@/types';
 
@@ -26,12 +27,19 @@ export default function OnboardingPage() {
 
       const { data } = await supabase
         .from('profiles')
-        .select('*')
+        .select(PROFILE_BASE_COLUMNS)
         .eq('id', userData.user.id)
         .single();
 
       if (data) {
-        const nextProfile = data as UserProfile;
+        const nextProfile = mapProfileRowToUserProfile(
+          data as unknown as ProfileBaseRow,
+          userData.user.id,
+          userData.user.user_metadata as Record<string, unknown>
+        );
+        if (!nextProfile) {
+          return;
+        }
         setProfile(nextProfile);
         setFullName(nextProfile.full_name);
         setStudentClass(nextProfile.class);
@@ -49,9 +57,10 @@ export default function OnboardingPage() {
     const { error: authError } = await supabase.auth.updateUser({
       data: {
         full_name: fullName,
-        class: studentClass,
+        user_class: studentClass,
         stream: stream ?? '',
-        school_name: schoolName
+        school_name: schoolName,
+        onboarding_completed: true
       }
     });
 
@@ -61,14 +70,13 @@ export default function OnboardingPage() {
       return;
     }
 
+    // Do not write `stream` or `onboarding_completed` here while remote schema might be behind.
+    // Both values are still stored in auth metadata above for runtime use.
     const { error } = await supabase
       .from('profiles')
       .update({
         full_name: fullName,
-        class: studentClass,
-        stream,
-        school_name: schoolName || null,
-        onboarding_completed: true
+        school_name: schoolName || null
       })
       .eq('id', profile.id);
 

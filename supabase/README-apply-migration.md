@@ -40,3 +40,24 @@ Apply `003_profiles_onboarding_text_columns.sql` safely
 
 Notes:
 - This migration is non-destructive: it casts enum columns to `text` and adds CHECK constraints. Still, always backup before applying to production.
+
+---
+
+### Migration: add onboarding_completed
+
+If your app shows "Could not find the 'onboarding_completed' column of 'profiles' in the schema cache", run the SQL in `migrations/004_add_onboarding_completed.sql`.
+
+Using Supabase Studio (recommended):
+
+1. Open your Supabase project in the browser.
+2. Go to `SQL Editor` → `New query`.
+3. Paste the contents of `supabase/migrations/004_add_onboarding_completed.sql` and run it.
+
+Using Supabase CLI (advanced):
+
+1. Install the CLI: `npm install -g supabase` and login: `supabase login`.
+2. Ensure your `supabase/config.toml` or environment variables are set for the target project.
+3. Run the migration with: `supabase db query "$(cat supabase/migrations/004_add_onboarding_completed.sql)"`.
+
+After applying the migration, restart the Supabase project via `Settings → Database → Restart` (hosted) to clear PostgREST schema cache.
+

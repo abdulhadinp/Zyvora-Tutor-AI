@@ -2,8 +2,9 @@ import { Card } from '@/components/ui/Card';
 import { ProgressOverview } from '@/components/dashboard/ProgressOverview';
 import { RecentChapters } from '@/components/dashboard/RecentChapters';
 import { WelcomeCard } from '@/components/dashboard/WelcomeCard';
+import { PROFILE_BASE_COLUMNS, mapProfileRowToUserProfile, type ProfileBaseRow } from '@/lib/profile';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
-import type { Conversation, ProgressRecord, UserProfile } from '@/types';
+import type { Conversation, ProgressRecord } from '@/types';
 
 export default async function DashboardPage() {
   const supabase = createSupabaseServerClient();
@@ -11,8 +12,16 @@ export default async function DashboardPage() {
     data: { user }
   } = await supabase.auth.getUser();
 
-  const { data: profileData } = await supabase.from('profiles').select('*').eq('id', user?.id ?? '').single();
-  const profile = profileData as UserProfile;
+  const { data: profileData } = await supabase.from('profiles').select(PROFILE_BASE_COLUMNS).eq('id', user?.id ?? '').single();
+  const profile = mapProfileRowToUserProfile(
+    profileData as ProfileBaseRow | null,
+    user?.id ?? '',
+    user?.user_metadata as Record<string, unknown> | undefined
+  );
+
+  if (!profile) {
+    return null;
+  }
 
   const [{ data: conversationsData }, { data: progressData }] = await Promise.all([
     supabase.from('conversations').select('*').eq('user_id', user?.id ?? '').order('updated_at', { ascending: false }).limit(3),

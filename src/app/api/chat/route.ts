@@ -2,6 +2,7 @@ import { convertToModelMessages, streamText } from 'ai';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { createClient } from '@supabase/supabase-js';
 import { getChatModel } from '@/lib/ai/provider';
+import { buildChapterRagContext } from '@/lib/rag/chapterContext';
 
 export async function POST(req: Request) {
   try {
@@ -10,6 +11,8 @@ export async function POST(req: Request) {
     const conversationId = body.conversationId ?? body.conversation_id ?? body.id ?? body.chatId ?? body.chat_id;
     const subject = body.subject ?? 'General';
     const chapter = body.chapter ?? 'General';
+    const studentClass = body.studentClass ?? body.class ?? 'SEE';
+    const studentName = body.studentName ?? 'student';
     // optional metadata (not required for processing here)
 
     const firstMessage = Array.isArray(body.messages) ? body.messages[0] : null;
@@ -90,12 +93,24 @@ export async function POST(req: Request) {
     }
 
     const incomingMessages = Array.isArray(body.messages) ? body.messages : [];
+    const ragContext = buildChapterRagContext({
+      userClass: studentClass === 'Plus2' ? 'Plus2' : 'SEE',
+      subject,
+      chapter,
+      userText
+    });
 
     if (process.env.NVIDIA_NIM_API_KEY) {
       try {
         const result = streamText({
           model: getChatModel(),
-          system: buildSystemPrompt(subject, chapter),
+          system: buildSystemPrompt({
+            subject,
+            chapter,
+            studentClass,
+            studentName,
+            ragContext: ragContext.contextText
+          }),
           messages: await convertToModelMessages(incomingMessages)
         });
 
@@ -131,7 +146,7 @@ export async function POST(req: Request) {
       }
     }
 
-    const fallback = buildQuestionAwareReply(subject, chapter, userText);
+    const fallback = buildQuestionAwareReply(subject, chapter, userText, ragContext);
     try {
       const s = adminSupabase ?? createSupabaseServerClient();
       await s.from('messages').insert([{ conversation_id: conversationId, role: 'assistant', content: fallback }]);
@@ -162,9 +177,22 @@ export async function POST(req: Request) {
   }
 }
 
-function buildQuestionAwareReply(subject: string, chapter: string, userText: string) {
+function buildQuestionAwareReply(
+  subject: string,
+  chapter: string,
+  userText: string,
+  ragContext?: {
+    knowledge: {
+      shortConceptNotes: string;
+      definitions: string[];
+      examples: string[];
+      formulas: string[];
+    };
+  }
+) {
   const text = userText.trim();
   const normalized = text.toLowerCase();
+  const conceptLead = ragContext?.knowledge.shortConceptNotes ?? '';
 
   if (/\bwhat is metal\b|\bwhat are metals\b|\bmetal\b/.test(normalized) && /chemistry/i.test(subject + ' ' + chapter)) {
     return `Chemistry · ${chapter}: Metals are elements that are usually shiny, hard, malleable, ductile, and good conductors of heat and electricity. If you want, I can also list common properties or examples.`;
@@ -175,7 +203,7 @@ function buildQuestionAwareReply(subject: string, chapter: string, userText: str
   }
 
   if (/\bwhat is\b|\bdefine\b|\bdefinition\b/.test(normalized)) {
-    return `${subject} · ${chapter}: ${chapter} is the chapter you selected, and your question is asking for a definition. Start with the core idea, then one example. If you want, I can give a simple one-line definition of “${text.replace(/^(what is|what are|define|definition of)\s+/i, '')}”.`;
+    return `${subject} · ${chapter}: ${conceptLead || `${chapter} is the chapter you selected, and your question is asking for a definition. Start with the core idea, then one example.`} If you want, I can give a simple one-line definition of “${text.replace(/^(what is|what are|define|definition of)\s+/i, '')}”.`;
   }
 
   if (/\bwhy\b/.test(normalized)) {
@@ -186,16 +214,35 @@ function buildQuestionAwareReply(subject: string, chapter: string, userText: str
     return `${subject} · ${chapter}: To solve this, break it into 3 steps: identify the concept, apply the rule, then check the result. If you send the exact chapter topic, I’ll walk through it step by step.`;
   }
 
+  if (conceptLead) {
+    return `${subject} · ${chapter}: ${conceptLead} I read your question as “${text}”. If you want, I can turn this into a short exam-style answer or a step-by-step explanation.`;
+  }
+
   return `${subject} · ${chapter}: I read your question as “${text}”. I can answer it better if you ask one focused question about this chapter. Try starting with “what is”, “why”, or “how”.`;
 }
 
-function buildSystemPrompt(subject: string, chapter: string) {
+function buildSystemPrompt({
+  subject,
+  chapter,
+  studentClass,
+  studentName,
+  ragContext
+}: {
+  subject: string;
+  chapter: string;
+  studentClass: string;
+  studentName: string;
+  ragContext: string;
+}) {
   return [
-    'You are Zyvora Tutor, a helpful Nepali study assistant.',
+    `You are Zyvora Tutor, a helpful Nepali study assistant for ${studentName}.`,
+    `Current class: ${studentClass}.`,
     `Current subject: ${subject}.`,
     `Current chapter: ${chapter}.`,
+    'Use the retrieved chapter context first, and keep the answer inside the selected chapter.',
     'Answer the user’s exact question directly.',
     'If the question is unclear, ask one short clarifying question.',
-    'Use simple language, short paragraphs, and stay inside the selected chapter.'
-  ].join(' ');
+    'Use simple language, short paragraphs, and do not invent facts outside the chapter.',
+    `Retrieved chapter context:\n${ragContext}`
+  ].join('\n\n');
 }

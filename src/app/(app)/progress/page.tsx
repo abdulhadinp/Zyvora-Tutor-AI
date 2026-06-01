@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 import { useProgress } from '@/hooks/useProgress';
+import { PROFILE_BASE_COLUMNS, mapProfileRowToUserProfile, type ProfileBaseRow } from '@/lib/profile';
 import { Card } from '@/components/ui/Card';
 import { ProgressOverview } from '@/components/dashboard/ProgressOverview';
 import { getClassSubjects } from '@/data/curriculum';
@@ -18,9 +19,15 @@ export default function ProgressPage() {
       const { data: userData } = await supabase.auth.getUser();
       if (!userData.user) return;
 
-      const { data } = await supabase.from('profiles').select('*').eq('id', userData.user.id).single();
+      const { data } = await supabase.from('profiles').select(PROFILE_BASE_COLUMNS).eq('id', userData.user.id).single();
       if (data) {
-        setProfile(data as UserProfile);
+        setProfile(
+          mapProfileRowToUserProfile(
+            data as unknown as ProfileBaseRow,
+            userData.user.id,
+            userData.user.user_metadata as Record<string, unknown>
+          ) as UserProfile
+        );
       }
     };
 

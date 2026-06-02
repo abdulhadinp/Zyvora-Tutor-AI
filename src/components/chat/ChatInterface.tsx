@@ -16,13 +16,15 @@ interface ChatInterfaceProps {
   studentClass: string;
   studentName: string;
   language?: string;
+  onMessageSent?: () => void;
 }
 
-export function ChatInterface({ conversationId, subject, chapter, studentClass, studentName, language }: ChatInterfaceProps) {
+export function ChatInterface({ conversationId, subject, chapter, studentClass, studentName, language, onMessageSent }: ChatInterfaceProps) {
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const [input, setInput] = useState('');
   const [tokenUsage, setTokenUsage] = useState<TokenUsage | null>(null);
+  const [localTokenEstimate, setLocalTokenEstimate] = useState(0);
   const [isLocked, setIsLocked] = useState(false);
   const [userScrolled, setUserScrolled] = useState(false);
 
@@ -40,19 +42,37 @@ export function ChatInterface({ conversationId, subject, chapter, studentClass, 
         setTokenUsage(data);
         setIsLocked(data.isLocked);
       }
-    } catch {}
-  }, []);
+    } catch {
+      // If API fails, show local estimate
+      if (!tokenUsage) {
+        setTokenUsage({ used: localTokenEstimate, limit: 30000, remaining: 30000 - localTokenEstimate, isLocked: false, planCode: 'starter', resetDate: '' });
+      }
+    }
+  }, [localTokenEstimate, tokenUsage]);
 
   useEffect(() => {
     void fetchTokenUsage();
-  }, [fetchTokenUsage]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
-  // Refresh token count after each AI response
+  // Refresh token count + chat history after each AI response completes
   useEffect(() => {
     if (status === 'ready' && messages.length > 0) {
       void fetchTokenUsage();
+      onMessageSent?.();
     }
-  }, [status, messages.length, fetchTokenUsage]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [status, messages.length]);
+
+  // Estimate tokens locally from message content for real-time display
+  useEffect(() => {
+    let total = 0;
+    for (const msg of messages) {
+      const text = msg.parts?.map((p) => ('text' in p ? p.text : '')).join('') ?? '';
+      total += Math.ceil(text.length / 4);
+    }
+    setLocalTokenEstimate(total);
+  }, [messages]);
 
   // Auto-scroll: stay at bottom unless user scrolled up
   useEffect(() => {
@@ -93,11 +113,13 @@ export function ChatInterface({ conversationId, subject, chapter, studentClass, 
     );
   };
 
-  const tokenPercent = tokenUsage
-    ? isUnlimited(tokenUsage.limit)
-      ? 0
-      : Math.min((tokenUsage.used / tokenUsage.limit) * 100, 100)
-    : 0;
+  // Show server data + local session estimate for real-time feel
+  const displayUsed = (tokenUsage?.used ?? 0) + localTokenEstimate;
+  const displayLimit = tokenUsage?.limit ?? 30000;
+  const displayRemaining = Math.max(0, displayLimit - displayUsed);
+  const tokenPercent = isUnlimited(displayLimit)
+    ? 0
+    : Math.min((displayUsed / displayLimit) * 100, 100);
 
   return (
     <Card className="flex h-[calc(100vh-10rem)] flex-col overflow-hidden p-0">
@@ -175,31 +197,29 @@ export function ChatInterface({ conversationId, subject, chapter, studentClass, 
         />
       </form>
 
-      {/* Token usage bar */}
-      {tokenUsage && (
-        <div className="border-t border-slate-200 bg-slate-50 px-5 py-2">
-          <div className="flex items-center justify-between text-xs text-slate-500">
-            <span>
-              Tokens: {formatTokenCount(tokenUsage.used)} / {formatTokenCount(tokenUsage.limit)} used
-            </span>
-            <span>
-              {isUnlimited(tokenUsage.limit)
-                ? 'Unlimited plan'
-                : `${formatTokenCount(tokenUsage.remaining)} remaining`}
-            </span>
-          </div>
-          {!isUnlimited(tokenUsage.limit) && (
-            <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-slate-200">
-              <div
-                className={`h-full rounded-full transition-all ${
-                  tokenPercent > 90 ? 'bg-red-500' : tokenPercent > 70 ? 'bg-amber-500' : 'bg-brand-500'
-                }`}
-                style={{ width: `${tokenPercent}%` }}
-              />
-            </div>
-          )}
+      {/* Token usage bar - always show */}
+      <div className="border-t border-slate-200 bg-slate-50 px-5 py-2">
+        <div className="flex items-center justify-between text-xs text-slate-500">
+          <span>
+            Tokens: {formatTokenCount(displayUsed)} / {formatTokenCount(displayLimit)} used
+          </span>
+          <span>
+            {isUnlimited(displayLimit)
+              ? 'Unlimited plan'
+              : `${formatTokenCount(displayRemaining)} remaining`}
+          </span>
         </div>
-      )}
+        {!isUnlimited(displayLimit) && (
+          <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-slate-200">
+            <div
+              className={`h-full rounded-full transition-all ${
+                tokenPercent > 90 ? 'bg-red-500' : tokenPercent > 70 ? 'bg-amber-500' : 'bg-brand-500'
+              }`}
+              style={{ width: `${tokenPercent}%` }}
+            />
+          </div>
+        )}
+      </div>
     </Card>
   );
 }

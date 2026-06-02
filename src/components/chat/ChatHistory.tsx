@@ -16,9 +16,10 @@ interface ChatHistoryProps {
   activeConversationId: string;
   onSelect: (id: string, subject: string, chapter: string) => void;
   onNewChat: () => void;
+  refreshKey?: number;
 }
 
-export function ChatHistory({ activeConversationId, onSelect, onNewChat }: ChatHistoryProps) {
+export function ChatHistory({ activeConversationId, onSelect, onNewChat, refreshKey }: ChatHistoryProps) {
   const [conversations, setConversations] = useState<ConversationItem[]>([]);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState('');
@@ -35,7 +36,7 @@ export function ChatHistory({ activeConversationId, onSelect, onNewChat }: ChatH
 
   useEffect(() => {
     void loadConversations();
-  }, [loadConversations]);
+  }, [loadConversations, refreshKey]);
 
   const handleRename = async (id: string) => {
     if (!editTitle.trim()) {

@@ -21,19 +21,24 @@ export async function getTokenUsage(supabase: SupabaseClient, userId: string): P
   const now = new Date();
   const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
 
-  const { data: usageRows } = await supabase
-    .from('usage_ledger')
-    .select('tokens_used')
-    .eq('user_id', userId)
-    .gte('created_at', monthStart);
+  let used = 0;
+  try {
+    const { data: usageRows, error } = await supabase
+      .from('usage_ledger')
+      .select('tokens_used')
+      .eq('user_id', userId)
+      .gte('created_at', monthStart);
 
-  const used = ((usageRows ?? []) as { tokens_used: number | null }[])
-    .reduce((sum, row) => sum + (row.tokens_used ?? 0), 0);
+    if (!error && usageRows) {
+      used = (usageRows as { tokens_used: number | null }[])
+        .reduce((sum, row) => sum + (row.tokens_used ?? 0), 0);
+    }
+  } catch {}
 
   const planCode = await getUserPlanCode(supabase, userId);
   const limit = PLAN_TOKEN_LIMITS[planCode] ?? PLAN_TOKEN_LIMITS.starter;
   const remaining = Math.max(0, limit - used);
-  const isLocked = limit !== Infinity && used >= limit;
+  const isLocked = limit !== Number.MAX_SAFE_INTEGER && used >= limit;
 
   const nextMonth = new Date(now.getFullYear(), now.getMonth() + 1, 1);
   const resetDate = nextMonth.toISOString().slice(0, 10);
@@ -42,21 +47,23 @@ export async function getTokenUsage(supabase: SupabaseClient, userId: string): P
 }
 
 async function getUserPlanCode(supabase: SupabaseClient, userId: string): Promise<string> {
-  const { data } = await supabase
-    .from('subscriptions')
-    .select('plan_id, status, pricing_plans(code)')
-    .eq('user_id', userId)
-    .in('status', ['active', 'trialing'])
-    .order('created_at', { ascending: false })
-    .limit(1)
-    .single();
+  try {
+    const { data, error } = await supabase
+      .from('subscriptions')
+      .select('plan_id, status, pricing_plans(code)')
+      .eq('user_id', userId)
+      .in('status', ['active', 'trialing'])
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .single();
 
-  if (data) {
-    const row = data as unknown as { pricing_plans: { code: string } | null };
-    if (row.pricing_plans?.code) {
-      return row.pricing_plans.code;
+    if (!error && data) {
+      const row = data as unknown as { pricing_plans: { code: string } | null };
+      if (row.pricing_plans?.code) {
+        return row.pricing_plans.code;
+      }
     }
-  }
+  } catch {}
 
   return 'starter';
 }

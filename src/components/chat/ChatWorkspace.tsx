@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { ChatHistory } from '@/components/chat/ChatHistory';
 import { ChatInterface } from '@/components/chat/ChatInterface';
 import { SubjectChapterSelector } from '@/components/chat/SubjectChapterSelector';
@@ -23,6 +23,7 @@ export function ChatWorkspace({ profile, initialSubject, initialChapter, initial
   const [conversationId, setConversationId] = useState(initialConversationId ?? crypto.randomUUID());
   const [subject, setSubject] = useState(defaultSubject);
   const [chapter, setChapter] = useState(defaultChapter);
+  const [historyRefreshKey, setHistoryRefreshKey] = useState(0);
 
   const handleStart = (nextSubject: string, nextChapter: string) => {
     setSubject(nextSubject);
@@ -40,6 +41,10 @@ export function ChatWorkspace({ profile, initialSubject, initialChapter, initial
     setConversationId(crypto.randomUUID());
   };
 
+  const handleMessageSent = useCallback(() => {
+    setHistoryRefreshKey((k) => k + 1);
+  }, []);
+
   return (
     <div className="grid gap-6 xl:grid-cols-[280px_minmax(0,1fr)]">
       <div className="space-y-4">
@@ -49,6 +54,7 @@ export function ChatWorkspace({ profile, initialSubject, initialChapter, initial
             activeConversationId={conversationId}
             onSelect={handleSelectConversation}
             onNewChat={handleNewChat}
+            refreshKey={historyRefreshKey}
           />
         </div>
       </div>
@@ -60,6 +66,7 @@ export function ChatWorkspace({ profile, initialSubject, initialChapter, initial
         studentClass={profile.class}
         studentName={profile.full_name}
         language={profile.chat_language}
+        onMessageSent={handleMessageSent}
       />
     </div>
   );

@@ -23,15 +23,15 @@ export async function getTokenUsage(supabase: SupabaseClient, userId: string): P
 
   let used = 0;
   try {
-    const { data: usageRows, error } = await supabase
+    const { data, error } = await supabase
       .from('usage_ledger')
-      .select('tokens_used')
+      .select('tokens_used.sum()')
       .eq('user_id', userId)
-      .gte('created_at', monthStart);
+      .gte('created_at', monthStart)
+      .single();
 
-    if (!error && usageRows) {
-      used = (usageRows as { tokens_used: number | null }[])
-        .reduce((sum, row) => sum + (row.tokens_used ?? 0), 0);
+    if (!error && data) {
+      used = (data as unknown as { sum: number | null }).sum ?? 0;
     }
   } catch {}
 

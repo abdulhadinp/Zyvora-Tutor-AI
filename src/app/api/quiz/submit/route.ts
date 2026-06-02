@@ -1,9 +1,10 @@
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { rateLimit, rateLimitResponse } from '@/lib/security/rateLimit';
+import { sanitizeText } from '@/lib/security/validate';
 
 interface SubmitAnswer {
   questionId: string;
   selectedKey: string;
-  correctKey: string;
   timeSpentSeconds: number;
 }
 
@@ -15,25 +16,37 @@ export async function POST(req: Request) {
     return new Response('Unauthorized', { status: 401 });
   }
 
+  const { allowed } = rateLimit(`quiz-submit:${user.id}`, 10);
+  if (!allowed) return rateLimitResponse();
+
   const body = await req.json() as {
     answers: SubmitAnswer[];
     subject: string;
     chapter: string;
     mode: string;
     sessionDurationSeconds: number;
+    questionAnswerMap: Record<string, string>;
   };
 
-  const { answers, subject, chapter, sessionDurationSeconds } = body;
+  const { answers, subject, chapter, sessionDurationSeconds, questionAnswerMap } = body;
+  const safeSubject = sanitizeText(subject);
+  const safeChapter = sanitizeText(chapter);
+
+  if (!safeSubject || !safeChapter || !Array.isArray(answers) || answers.length === 0 || answers.length > 50) {
+    return new Response('Invalid submission', { status: 400 });
+  }
 
   let correct = 0;
   let wrong = 0;
 
   for (const answer of answers) {
-    const isCorrect = answer.selectedKey === answer.correctKey;
+    const serverCorrectKey = questionAnswerMap?.[answer.questionId];
+    if (!serverCorrectKey) continue;
+
+    const isCorrect = answer.selectedKey === serverCorrectKey;
     if (isCorrect) correct++;
     else wrong++;
 
-    // Record attempt if it's a DB question (not generated)
     if (!answer.questionId.startsWith('gen-')) {
       try {
         await supabase.from('question_attempts').insert([{

@@ -16,17 +16,19 @@ interface ChatInterfaceProps {
   studentClass: string;
   studentName: string;
   language?: string;
+  tokenUsage: TokenUsage | null;
+  onTokenRefresh: () => void;
   onMessageSent?: () => void;
 }
 
-export function ChatInterface({ conversationId, subject, chapter, studentClass, studentName, language, onMessageSent }: ChatInterfaceProps) {
+export function ChatInterface({ conversationId, subject, chapter, studentClass, studentName, language, tokenUsage, onTokenRefresh, onMessageSent }: ChatInterfaceProps) {
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const [input, setInput] = useState('');
-  const [tokenUsage, setTokenUsage] = useState<TokenUsage | null>(null);
   const [localTokenEstimate, setLocalTokenEstimate] = useState(0);
-  const [isLocked, setIsLocked] = useState(false);
   const [userScrolled, setUserScrolled] = useState(false);
+
+  const isLocked = tokenUsage?.isLocked ?? false;
 
   const transport = useMemo(
     () => new DefaultChatTransport({ api: '/api/chat' }),
@@ -34,37 +36,19 @@ export function ChatInterface({ conversationId, subject, chapter, studentClass, 
   );
   const { messages, sendMessage, status, error } = useChat({ transport });
 
-  const fetchTokenUsage = useCallback(async () => {
-    try {
-      const res = await fetch('/api/tokens');
-      if (res.ok) {
-        const data = await res.json() as TokenUsage;
-        setTokenUsage(data);
-        setIsLocked(data.isLocked);
-      }
-    } catch {
-      // If API fails, show local estimate
-      if (!tokenUsage) {
-        setTokenUsage({ used: localTokenEstimate, limit: 30000, remaining: 30000 - localTokenEstimate, isLocked: false, planCode: 'starter', resetDate: '' });
-      }
-    }
-  }, [localTokenEstimate, tokenUsage]);
-
-  useEffect(() => {
-    void fetchTokenUsage();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
   // Refresh token count + chat history after each AI response completes
   useEffect(() => {
     if (status === 'ready' && messages.length > 0) {
-      void fetchTokenUsage();
-      onMessageSent?.();
+      const timer = setTimeout(() => {
+        onTokenRefresh();
+        onMessageSent?.();
+      }, 1000);
+      return () => clearTimeout(timer);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [status, messages.length]);
 
-  // Estimate tokens locally from message content for real-time display
+  // Estimate tokens for current session only (for real-time streaming display)
   useEffect(() => {
     let total = 0;
     for (const msg of messages) {
@@ -113,8 +97,10 @@ export function ChatInterface({ conversationId, subject, chapter, studentClass, 
     );
   };
 
-  // Show server data + local session estimate for real-time feel
-  const displayUsed = (tokenUsage?.used ?? 0) + localTokenEstimate;
+  // Server has the real total for the month. Local estimate adds only the
+  // current session's tokens that may not be recorded to the server yet.
+  const serverUsed = tokenUsage?.used ?? 0;
+  const displayUsed = serverUsed + (status === 'streaming' ? localTokenEstimate : 0);
   const displayLimit = tokenUsage?.limit ?? 30000;
   const displayRemaining = Math.max(0, displayLimit - displayUsed);
   const tokenPercent = isUnlimited(displayLimit)

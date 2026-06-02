@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
+import { rateLimit, rateLimitResponse } from '@/lib/security/rateLimit';
+import { isValidEmail, isStrongPassword, sanitizeName } from '@/lib/security/validate';
 
 type SignupBody = {
   full_name?: string;
@@ -9,13 +11,26 @@ type SignupBody = {
 
 export async function POST(req: Request) {
   try {
+    const ip = req.headers.get('x-forwarded-for')?.split(',')[0] ?? 'unknown';
+    const { allowed } = rateLimit(`signup:${ip}`, 5);
+    if (!allowed) return rateLimitResponse();
+
     const body = (await req.json()) as SignupBody;
-    const fullName = body.full_name?.trim();
+    const fullName = sanitizeName(body.full_name);
     const email = body.email?.trim().toLowerCase();
     const password = body.password ?? '';
 
     if (!fullName || !email || !password) {
       return NextResponse.json({ error: 'Full name, email, and password are required.' }, { status: 400 });
+    }
+
+    if (!isValidEmail(email)) {
+      return NextResponse.json({ error: 'Please enter a valid email address.' }, { status: 400 });
+    }
+
+    const passwordCheck = isStrongPassword(password);
+    if (!passwordCheck.valid) {
+      return NextResponse.json({ error: passwordCheck.message }, { status: 400 });
     }
 
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;

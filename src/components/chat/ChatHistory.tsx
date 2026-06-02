@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { Check, MessageSquare, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { Check, Download, MessageSquare, Pencil, Plus, Trash2, X } from 'lucide-react';
 
 interface ConversationItem {
   id: string;
@@ -136,9 +136,20 @@ export function ChatHistory({ activeConversationId, onSelect, onNewChat, refresh
                           setEditTitle(conv.title || `${conv.subject} - ${conv.chapter}`);
                         }}
                         className="rounded p-0.5 text-slate-400 hover:text-slate-700"
+                        title="Rename"
                       >
                         <Pencil className="h-3 w-3" />
                       </button>
+                      <a
+                        href={`/api/export?conversationId=${conv.id}&format=pdf`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={(e) => e.stopPropagation()}
+                        className="rounded p-0.5 text-slate-400 hover:text-blue-600"
+                        title="Export as PDF"
+                      >
+                        <Download className="h-3 w-3" />
+                      </a>
                       <button
                         type="button"
                         onClick={(e) => {
@@ -146,6 +157,7 @@ export function ChatHistory({ activeConversationId, onSelect, onNewChat, refresh
                           void handleDelete(conv.id);
                         }}
                         className="rounded p-0.5 text-slate-400 hover:text-red-600"
+                        title="Delete"
                       >
                         <Trash2 className="h-3 w-3" />
                       </button>

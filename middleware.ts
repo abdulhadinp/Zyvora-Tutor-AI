@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createServerClient } from '@supabase/ssr';
 
-const protectedPaths = ['/dashboard', '/chat', '/progress', '/practice', '/admin', '/onboarding', '/quiz', '/analytics', '/reports', '/profile'];
+const protectedPaths = ['/dashboard', '/chat', '/progress', '/practice', '/admin', '/onboarding', '/quiz', '/analytics', '/reports', '/profile', '/leaderboard', '/pricing'];
 const authPaths = ['/login', '/signup'];
 
 function createMiddlewareClient(request: NextRequest, response: NextResponse) {

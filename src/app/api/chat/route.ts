@@ -1,21 +1,21 @@
 import { convertToModelMessages, streamText } from 'ai';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
-import { createClient } from '@supabase/supabase-js';
 import { getChatModel } from '@/lib/ai/provider';
 import { buildChapterRagContext } from '@/lib/rag/chapterContext';
 import { tryLocalAnswer, shouldUseLocalAnswer } from '@/lib/rag/localAnswerEngine';
 import { getTokenUsage } from '@/lib/tokens';
+import { rateLimit, rateLimitResponse } from '@/lib/security/rateLimit';
+import { sanitizeText, sanitizeName, isValidUUID } from '@/lib/security/validate';
 
 export async function POST(req: Request) {
   try {
     const body = await req.json();
 
     const conversationId = body.conversationId ?? body.conversation_id ?? body.id ?? body.chatId ?? body.chat_id;
-    const subject = body.subject ?? 'General';
-    const chapter = body.chapter ?? 'General';
+    const subject = sanitizeText(body.subject) || 'General';
+    const chapter = sanitizeText(body.chapter) || 'General';
     const studentClass = body.studentClass ?? body.class ?? 'SEE';
-    const studentName = body.studentName ?? 'student';
-    // optional metadata (not required for processing here)
+    const studentName = sanitizeName(body.studentName) || 'student';
 
     const firstMessage = Array.isArray(body.messages) ? body.messages[0] : null;
     const firstMessagePartsText = Array.isArray(firstMessage?.parts)
@@ -29,10 +29,14 @@ export async function POST(req: Request) {
       firstMessagePartsText ??
       (typeof firstMessage?.content === 'string' ? firstMessage.content : '') ??
       '';
-    const userText = body.text ?? body.prompt ?? firstMessageText;
+    const userText = sanitizeText(body.text ?? body.prompt ?? firstMessageText);
 
     if (!userText || !conversationId) {
       return new Response('Missing conversationId or text', { status: 400 });
+    }
+
+    if (!isValidUUID(conversationId)) {
+      return new Response('Invalid conversationId format', { status: 400 });
     }
 
     const supabase = createSupabaseServerClient();
@@ -40,42 +44,18 @@ export async function POST(req: Request) {
       data: { user }
     } = await supabase.auth.getUser();
 
-    let effectiveUser = user;
-
-    // If no session user but a service role key exists, create a temporary dev user
-    // and use the service role client for persistence. This enables local testing.
-    let adminSupabase: ReturnType<typeof createClient> | null = null;
-    if (!effectiveUser) {
-      const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-      const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-      if (serviceKey && url) {
-        adminSupabase = createClient(url, serviceKey, { auth: { persistSession: false } });
-        try {
-          const email = `dev+${Date.now()}@example.com`;
-          const pw = Math.random().toString(36).slice(2) + 'A1!';
-          // Create a user via admin API (if available in this Supabase client version)
-          // use optional chaining to avoid TypeScript lint errors if admin APIs are missing.
-          // admin API may not be present in all SDK versions -- use a typed unknown cast
-          const authWithAdmin = adminSupabase.auth as unknown as { admin?: { createUser?: (...args: unknown[]) => Promise<unknown> } };
-          const res = (await authWithAdmin?.admin?.createUser?.({ email, password: pw, email_confirm: true })) as unknown as { data?: unknown; error?: unknown } | undefined;
-          const created = res?.data ?? null;
-          const createErr = res?.error ?? null;
-          if (!createErr && created) {
-            effectiveUser = created as unknown as typeof user;
-          }
-        } catch (e) {
-          console.warn('service role user creation failed', e);
-        }
-      }
-
-      if (!effectiveUser) {
-        return new Response('Unauthorized', { status: 401 });
-      }
+    if (!user) {
+      return new Response('Unauthorized', { status: 401 });
     }
+
+    const { allowed } = rateLimit(`chat:${user.id}`, 20);
+    if (!allowed) return rateLimitResponse();
+
+    const effectiveUser = user;
 
     // Check token limit before processing
     try {
-      const tokenUsage = await getTokenUsage(adminSupabase ?? supabase, effectiveUser.id);
+      const tokenUsage = await getTokenUsage(supabase, effectiveUser.id);
       if (tokenUsage.isLocked) {
         return Response.json(
           { error: 'TOKEN_LIMIT_REACHED', message: 'Monthly token limit reached. Upgrade your plan or wait for reset.', usage: tokenUsage },
@@ -84,25 +64,31 @@ export async function POST(req: Request) {
       }
     } catch {}
 
-    // Choose client for writes: use adminSupabase if available (service role), otherwise normal supabase
-    const writeClient = adminSupabase ?? supabase;
+    const writeClient = supabase;
 
     // Ensure conversation exists (upsert)
-    try {
-      await writeClient.from('conversations').upsert([
-        { id: conversationId, user_id: effectiveUser.id, subject, chapter }
-      ]);
-    } catch (e) {
-      console.warn('upsert conversation failed', e);
+    const { error: convErr } = await writeClient.from('conversations').upsert(
+      { id: conversationId, user_id: effectiveUser.id, subject, chapter },
+      { onConflict: 'id' }
+    );
+    if (convErr) {
+      console.warn('upsert conversation failed:', convErr.message);
+      // Try insert if upsert fails (might be RLS or conflict issue)
+      if (convErr.message.includes('duplicate') || convErr.message.includes('conflict')) {
+        // Already exists, that's fine
+      } else {
+        await writeClient.from('conversations').insert([
+          { id: conversationId, user_id: effectiveUser.id, subject, chapter }
+        ]);
+      }
     }
 
     // persist the user message
-    try {
-      await writeClient.from('messages').insert([
-        { conversation_id: conversationId, role: 'user', content: userText }
-      ]);
-    } catch (e) {
-      console.warn('insert user message failed', e);
+    const { error: msgInsertErr } = await writeClient.from('messages').insert([
+      { conversation_id: conversationId, role: 'user', content: userText }
+    ]);
+    if (msgInsertErr) {
+      console.warn('insert user message failed:', msgInsertErr.message);
     }
 
     const incomingMessages = Array.isArray(body.messages) ? body.messages : [];
@@ -125,7 +111,7 @@ export async function POST(req: Request) {
 
       if (localResult.canAnswer && localResult.confidence !== 'low') {
         try {
-          const s = adminSupabase ?? createSupabaseServerClient();
+          const s = createSupabaseServerClient();
           await s.from('messages').insert([
             { conversation_id: conversationId, role: 'assistant', content: localResult.answer, token_count: 0 }
           ]);
@@ -173,12 +159,20 @@ export async function POST(req: Request) {
             const tokensOutput = estimatedTokens;
 
             try {
-              const s = adminSupabase ?? createSupabaseServerClient();
-              await s.from('messages').insert([
+              const s = createSupabaseServerClient();
+
+              // Save assistant message
+              const { error: msgErr } = await s.from('messages').insert([
                 { conversation_id: conversationId, role: 'assistant', content: assistantText, token_count: tokensInput + tokensOutput }
               ]);
+              if (msgErr && msgErr.message.includes('token_count')) {
+                await s.from('messages').insert([
+                  { conversation_id: conversationId, role: 'assistant', content: assistantText }
+                ]);
+              }
 
-              await s.from('usage_ledger').insert([{
+              // Record token usage
+              const { error: ledgerErr } = await s.from('usage_ledger').insert([{
                 user_id: effectiveUser!.id,
                 conversation_id: conversationId,
                 usage_kind: 'ai_chat',
@@ -188,6 +182,17 @@ export async function POST(req: Request) {
                 tokens_output: tokensOutput,
                 model_name: process.env.NVIDIA_NIM_MODEL ?? 'meta/llama-3.1-70b-instruct'
               }]);
+              // Fallback if tokens_input/tokens_output columns not in schema cache
+              if (ledgerErr && ledgerErr.message.includes('schema cache')) {
+                await s.from('usage_ledger').insert([{
+                  user_id: effectiveUser!.id,
+                  conversation_id: conversationId,
+                  usage_kind: 'ai_chat',
+                  questions_spent: 1,
+                  tokens_used: tokensInput + tokensOutput,
+                  model_name: process.env.NVIDIA_NIM_MODEL ?? 'meta/llama-3.1-70b-instruct'
+                }]);
+              }
             } catch (e) {
               console.warn('assistant persistence failed', e);
             }
@@ -200,7 +205,7 @@ export async function POST(req: Request) {
 
     const fallback = buildQuestionAwareReply(subject, chapter, userText, ragContext);
     try {
-      const s = adminSupabase ?? createSupabaseServerClient();
+      const s = createSupabaseServerClient();
       await s.from('messages').insert([{ conversation_id: conversationId, role: 'assistant', content: fallback }]);
       try {
         const { data: conv } = await s.from('conversations').select('message_count').eq('id', conversationId).single();

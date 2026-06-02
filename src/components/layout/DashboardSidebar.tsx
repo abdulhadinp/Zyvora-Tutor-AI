@@ -4,7 +4,7 @@ import Link from 'next/link';
 import type { Route } from 'next';
 import { useRouter } from 'next/navigation';
 import { usePathname } from 'next/navigation';
-import { BookOpen, BrainCircuit, ClipboardList, FileText, LayoutDashboard, LogOut, Menu, PencilLine, Shield, Sparkles, UserRound, X } from 'lucide-react';
+import { BookOpen, BrainCircuit, ClipboardList, FileText, LayoutDashboard, LogOut, Menu, PencilLine, Shield, Sparkles, Trophy, UserRound, X } from 'lucide-react';
 import { useState } from 'react';
 import type { UserProfile } from '@/types';
 import { cx } from '@/lib/utils';
@@ -19,6 +19,7 @@ const baseNav = [
   { href: '/chat', label: 'Chat', icon: Sparkles },
   { href: '/quiz', label: 'Quiz & Tests', icon: ClipboardList },
   { href: '/practice', label: 'Practice', icon: PencilLine },
+  { href: '/leaderboard' as Route, label: 'Leaderboard', icon: Trophy },
   { href: '/analytics', label: 'Weak Areas', icon: BrainCircuit },
   { href: '/reports', label: 'Reports', icon: FileText },
   { href: '/progress', label: 'Progress', icon: BookOpen },

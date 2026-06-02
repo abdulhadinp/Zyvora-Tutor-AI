@@ -129,9 +129,13 @@ export default function QuizPage() {
     const submittedAnswers = questions.map((q, i) => ({
       questionId: q.id,
       selectedKey: answers.get(i) ?? '',
-      correctKey: q.correctKey,
       timeSpentSeconds: Math.round(sessionDuration / Math.max(questions.length, 1))
     }));
+
+    const questionAnswerMap: Record<string, string> = {};
+    for (const q of questions) {
+      questionAnswerMap[q.id] = q.correctKey;
+    }
 
     const res = await fetch('/api/quiz/submit', {
       method: 'POST',
@@ -141,7 +145,8 @@ export default function QuizPage() {
         subject,
         chapter,
         mode,
-        sessionDurationSeconds: sessionDuration
+        sessionDurationSeconds: sessionDuration,
+        questionAnswerMap
       })
     });
 

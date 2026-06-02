@@ -1,4 +1,6 @@
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { rateLimit, rateLimitResponse } from '@/lib/security/rateLimit';
+import { isValidUUID, sanitizeText } from '@/lib/security/validate';
 
 export async function GET() {
   const supabase = createSupabaseServerClient();
@@ -7,6 +9,9 @@ export async function GET() {
   if (!user) {
     return new Response('Unauthorized', { status: 401 });
   }
+
+  const { allowed } = rateLimit(`conv-list:${user.id}`, 30);
+  if (!allowed) return rateLimitResponse();
 
   const { data, error } = await supabase
     .from('conversations')
@@ -31,13 +36,18 @@ export async function PATCH(req: Request) {
   }
 
   const body = await req.json() as { id: string; title: string };
-  if (!body.id || !body.title) {
+  if (!body.id || !body.title || !isValidUUID(body.id)) {
     return new Response('Missing id or title', { status: 400 });
+  }
+
+  const title = sanitizeText(body.title).slice(0, 200);
+  if (!title) {
+    return new Response('Invalid title', { status: 400 });
   }
 
   const { error } = await supabase
     .from('conversations')
-    .update({ title: body.title })
+    .update({ title })
     .eq('id', body.id)
     .eq('user_id', user.id);
 
@@ -59,8 +69,8 @@ export async function DELETE(req: Request) {
   const { searchParams } = new URL(req.url);
   const id = searchParams.get('id');
 
-  if (!id) {
-    return new Response('Missing id', { status: 400 });
+  if (!id || !isValidUUID(id)) {
+    return new Response('Missing or invalid id', { status: 400 });
   }
 
   await supabase.from('messages').delete().eq('conversation_id', id);

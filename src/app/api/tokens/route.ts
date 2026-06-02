@@ -1,5 +1,6 @@
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { getTokenUsage } from '@/lib/tokens';
+import { rateLimit, rateLimitResponse } from '@/lib/security/rateLimit';
 
 export async function GET() {
   const supabase = createSupabaseServerClient();
@@ -9,9 +10,14 @@ export async function GET() {
     return new Response('Unauthorized', { status: 401 });
   }
 
+  const { allowed } = rateLimit(`tokens:${user.id}`, 30);
+  if (!allowed) return rateLimitResponse();
+
   try {
     const usage = await getTokenUsage(supabase, user.id);
-    return Response.json(usage);
+    return Response.json(usage, {
+      headers: { 'Cache-Control': 'private, max-age=5' }
+    });
   } catch (error) {
     console.error('GET /api/tokens failed', error);
     return Response.json({

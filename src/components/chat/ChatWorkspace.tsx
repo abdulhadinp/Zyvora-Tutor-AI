@@ -1,10 +1,11 @@
 'use client';
 
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ChatHistory } from '@/components/chat/ChatHistory';
 import { ChatInterface } from '@/components/chat/ChatInterface';
 import { SubjectChapterSelector } from '@/components/chat/SubjectChapterSelector';
 import { getChapters, getDefaultSubject } from '@/data/curriculum';
+import type { TokenUsage } from '@/lib/tokens';
 import type { UserProfile } from '@/types';
 
 interface ChatWorkspaceProps {
@@ -24,6 +25,21 @@ export function ChatWorkspace({ profile, initialSubject, initialChapter, initial
   const [subject, setSubject] = useState(defaultSubject);
   const [chapter, setChapter] = useState(defaultChapter);
   const [historyRefreshKey, setHistoryRefreshKey] = useState(0);
+  const [tokenUsage, setTokenUsage] = useState<TokenUsage | null>(null);
+
+  const fetchTokenUsage = useCallback(async () => {
+    try {
+      const res = await fetch('/api/tokens');
+      if (res.ok) {
+        const data = await res.json() as TokenUsage;
+        setTokenUsage(data);
+      }
+    } catch {}
+  }, []);
+
+  useEffect(() => {
+    void fetchTokenUsage();
+  }, [fetchTokenUsage]);
 
   const handleStart = (nextSubject: string, nextChapter: string) => {
     setSubject(nextSubject);
@@ -43,7 +59,8 @@ export function ChatWorkspace({ profile, initialSubject, initialChapter, initial
 
   const handleMessageSent = useCallback(() => {
     setHistoryRefreshKey((k) => k + 1);
-  }, []);
+    void fetchTokenUsage();
+  }, [fetchTokenUsage]);
 
   return (
     <div className="grid gap-6 xl:grid-cols-[280px_minmax(0,1fr)]">
@@ -66,6 +83,8 @@ export function ChatWorkspace({ profile, initialSubject, initialChapter, initial
         studentClass={profile.class}
         studentName={profile.full_name}
         language={profile.chat_language}
+        tokenUsage={tokenUsage}
+        onTokenRefresh={fetchTokenUsage}
         onMessageSent={handleMessageSent}
       />
     </div>

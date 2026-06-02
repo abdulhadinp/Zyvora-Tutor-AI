@@ -20,7 +20,8 @@ export function useProgress(): UseProgressResult {
     try {
       const response = await fetch('/api/progress', { method: 'GET' });
       if (!response.ok) {
-        throw new Error('Progress fetch failed');
+        const payload = (await response.json().catch(() => null)) as { error?: string } | null;
+        throw new Error(payload?.error ?? 'Progress fetch failed');
       }
 
       const data = (await response.json()) as { progress?: ProgressRecord[] } | ProgressRecord[];

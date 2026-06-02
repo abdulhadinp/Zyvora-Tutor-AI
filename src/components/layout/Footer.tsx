@@ -1,6 +1,6 @@
 const footerLinks = {
   Product: [
-    { label: 'Feature', href: '#features' },
+    { label: 'Features', href: '#features' },
     { label: 'Pricing', href: '#pricing' },
     { label: 'How it Works', href: '#how-it-works' }
   ],
@@ -10,9 +10,9 @@ const footerLinks = {
     { label: 'Careers', href: '#' }
   ],
   Resources: [
-    { label: 'Curriculum', href: '#' },
+    { label: 'NEB Curriculum', href: '#' },
     { label: 'Help Center', href: '#' },
-    { label: 'Privacy', href: '#' }
+    { label: 'Privacy Policy', href: '#' }
   ],
   Social: [
     { label: 'YouTube @CodeByHadi', href: 'https://youtube.com/@CodeByHadi' },
@@ -31,7 +31,7 @@ export function Footer() {
               <span className="text-2xl font-bold text-brand-500">Zyvora</span>
               <span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-500">Tutor</span>
             </div>
-            <p className="text-sm leading-7 text-slate-600">नेपालको सबैभन्दा राम्रो Study Partner for SEE and +2 students.</p>
+            <p className="text-sm leading-7 text-slate-600">The smartest AI study partner for SEE and +2 students in Nepal.</p>
           </div>
           {Object.entries(footerLinks).map(([group, items]) => (
             <div key={group}>
@@ -49,7 +49,7 @@ export function Footer() {
           ))}
         </div>
         <div className="mt-12 border-t border-slate-200 pt-6 text-sm text-slate-500">
-          © 2025 Zyvora Tutor · Built by Zyvora Technologies · Abdul Hadi, Kathmandu, Nepal
+          &copy; 2025 Zyvora Tutor &middot; Built by Zyvora Technologies &middot; Abdul Hadi, Kathmandu, Nepal
         </div>
       </div>
     </footer>

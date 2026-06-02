@@ -1,7 +1,8 @@
 import { Card } from '@/components/ui/Card';
 import { PROFILE_BASE_COLUMNS, mapProfileRowToUserProfile, type ProfileBaseRow } from '@/lib/profile';
+import { fetchProgressRecords } from '@/lib/progress';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
-import type { Conversation, ProgressRecord, UserProfile } from '@/types';
+import type { Conversation, UserProfile } from '@/types';
 
 export default async function AdminPage() {
   const supabase = createSupabaseServerClient();
@@ -24,22 +25,22 @@ export default async function AdminPage() {
     return (
       <Card>
         <h1 className="text-xl font-bold text-slate-900">Access denied</h1>
-        <p className="mt-2 text-slate-600">यो section केवल admin को लागि हो।</p>
+        <p className="mt-2 text-slate-600">This section is for admins only.</p>
       </Card>
     );
   }
 
-  const [{ data: usersData }, { data: conversationsData }, { data: progressData }] = await Promise.all([
+  const [{ data: usersData }, { data: conversationsData }, progressData] = await Promise.all([
     supabase.from('profiles').select(PROFILE_BASE_COLUMNS).order('created_at', { ascending: false }).limit(20),
     supabase.from('conversations').select('*').order('updated_at', { ascending: false }).limit(20),
-    supabase.from('progress').select('*').order('last_studied_at', { ascending: false }).limit(20)
+    fetchProgressRecords(supabase, user?.id ?? '')
   ]);
 
   return (
     <div className="space-y-6">
       <Card className="bg-brand-500 text-white">
         <h1 className="text-3xl font-bold">Zyvora Tutor Admin Dashboard</h1>
-        <p className="mt-3 text-brand-50">Users, progress, conversations, and system health एकै ठाउँमा।</p>
+        <p className="mt-3 text-brand-50">Users, progress, conversations, and system health in one place.</p>
       </Card>
 
       <div className="grid gap-6 xl:grid-cols-3">
@@ -99,7 +100,7 @@ export default async function AdminPage() {
       <Card>
         <h2 className="text-lg font-bold text-slate-900">Latest progress</h2>
         <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-          {((progressData ?? []) as ProgressRecord[]).map((item) => (
+          {progressData.map((item) => (
             <div key={item.id} className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700">
               <p className="font-semibold text-slate-900">{item.subject}</p>
               <p className="mt-1">{item.chapter}</p>

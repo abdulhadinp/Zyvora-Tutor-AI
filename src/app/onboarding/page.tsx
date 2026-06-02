@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
 import { PROFILE_BASE_COLUMNS, mapProfileRowToUserProfile, type ProfileBaseRow } from '@/lib/profile';
+import { getFacultyOptions } from '@/data/curriculum';
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 import type { UserClass, UserProfile, UserStream } from '@/types';
 
@@ -19,6 +20,7 @@ export default function OnboardingPage() {
   const [studentClass, setStudentClass] = useState<UserClass>('SEE');
   const [stream, setStream] = useState<UserStream>(null);
   const [isSaving, setIsSaving] = useState(false);
+  const facultyOptions = getFacultyOptions(studentClass);
 
   useEffect(() => {
     const load = async () => {
@@ -70,15 +72,23 @@ export default function OnboardingPage() {
       return;
     }
 
-    // Do not write `stream` or `onboarding_completed` here while remote schema might be behind.
-    // Both values are still stored in auth metadata above for runtime use.
-    const { error } = await supabase
+    let { error } = await supabase
       .from('profiles')
       .update({
         full_name: fullName,
-        school_name: schoolName || null
+        class: studentClass,
+        stream: studentClass === 'Plus2' ? stream : null,
+        school_name: schoolName || null,
+        onboarding_completed: true
       })
       .eq('id', profile.id);
+
+    if (error && error.message.includes('schema cache')) {
+      ({ error } = await supabase
+        .from('profiles')
+        .update({ full_name: fullName, school_name: schoolName || null })
+        .eq('id', profile.id));
+    }
 
     setIsSaving(false);
 
@@ -87,7 +97,7 @@ export default function OnboardingPage() {
       return;
     }
 
-    toast.success('Onboarding पूरा भयो');
+    toast.success('Onboarding complete!');
     router.push('/dashboard');
     router.refresh();
   };
@@ -96,7 +106,7 @@ export default function OnboardingPage() {
     return (
       <main className="flex min-h-screen items-center justify-center px-4 py-12">
         <Card className="max-w-md text-center">
-          <p className="text-slate-500">तपाईंको profile load हुँदैछ...</p>
+          <p className="text-slate-500">Loading your profile...</p>
         </Card>
       </main>
     );
@@ -106,7 +116,7 @@ export default function OnboardingPage() {
     <main className="flex min-h-screen items-center justify-center px-4 py-12">
       <Card className="w-full max-w-xl">
         <h1 className="text-3xl font-bold text-slate-900">Welcome to Zyvora Tutor</h1>
-        <p className="mt-3 text-slate-600">तपाईंको class र stream सेट गरेर curriculum view तयार गर्नुहोस्।</p>
+        <p className="mt-3 text-slate-600">Set your class and faculty to get started. SEE students don&apos;t need a faculty; +2 students must select one.</p>
 
         <div className="mt-8 grid gap-4 md:grid-cols-2">
           <label className="block text-sm font-medium text-slate-700">
@@ -124,15 +134,27 @@ export default function OnboardingPage() {
               <option value="Plus2">+2</option>
             </select>
           </label>
-          <label className="block text-sm font-medium text-slate-700">
-            Stream
-            <select value={stream ?? ''} onChange={(event) => setStream((event.target.value || null) as UserStream)} className="mt-2 w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-slate-900">
-              <option value="">Select stream</option>
-              <option value="Science">Science</option>
-              <option value="Management">Management</option>
-              <option value="Humanities">Humanities</option>
-            </select>
-          </label>
+          {studentClass === 'Plus2' ? (
+            <label className="block text-sm font-medium text-slate-700">
+              Faculty
+              <select
+                value={stream ?? ''}
+                onChange={(event) => setStream((event.target.value || null) as UserStream)}
+                className="mt-2 w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-slate-900"
+              >
+                <option value="">Select faculty</option>
+                {facultyOptions.map((faculty) => (
+                  <option key={faculty} value={faculty}>
+                    {faculty}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : (
+            <div className="rounded-lg border border-dashed border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-500 md:col-span-1">
+              SEE students do not choose a faculty.
+            </div>
+          )}
         </div>
 
         <Button className="mt-8" onClick={() => void handleSubmit()} disabled={isSaving}>

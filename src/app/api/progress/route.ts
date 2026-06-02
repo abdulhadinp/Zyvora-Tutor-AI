@@ -1,4 +1,5 @@
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { fetchProgressRecords } from '@/lib/progress';
 
 export async function GET() {
   const supabase = createSupabaseServerClient();
@@ -8,9 +9,13 @@ export async function GET() {
 
   if (!user) return new Response('Unauthorized', { status: 401 });
 
-  const { data, error } = await supabase.from('progress').select('*').eq('user_id', user.id).order('last_studied_at', { ascending: false });
-  if (error) return new Response(error.message, { status: 500 });
-  return new Response(JSON.stringify(data), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  try {
+    const progress = await fetchProgressRecords(supabase, user.id);
+    return Response.json({ progress }, { status: 200 });
+  } catch (error) {
+    console.error('GET /api/progress failed', error);
+    return Response.json({ error: 'Unable to load progress right now', progress: [] }, { status: 200 });
+  }
 }
 
 export async function POST(req: Request) {
@@ -27,7 +32,13 @@ export async function POST(req: Request) {
 
     if (!user) return new Response('Unauthorized', { status: 401 });
 
-    // check existing
+    // Progress is now derived from conversations when the progress table is unavailable.
+    // Keep this endpoint tolerant and treat updates as a no-op in that case.
+    const { error } = await supabase.from('progress').select('id').limit(1);
+    if (error && error.message.includes('schema cache')) {
+      return new Response(null, { status: 204 });
+    }
+
     const { data: existing } = await supabase
       .from('progress')
       .select('id,questions_asked')

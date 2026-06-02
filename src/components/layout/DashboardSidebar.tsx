@@ -4,7 +4,7 @@ import Link from 'next/link';
 import type { Route } from 'next';
 import { useRouter } from 'next/navigation';
 import { usePathname } from 'next/navigation';
-import { BookOpen, LayoutDashboard, LogOut, Menu, PencilLine, Shield, Sparkles, X } from 'lucide-react';
+import { BookOpen, BrainCircuit, ClipboardList, FileText, LayoutDashboard, LogOut, Menu, PencilLine, Shield, Sparkles, UserRound, X } from 'lucide-react';
 import { useState } from 'react';
 import type { UserProfile } from '@/types';
 import { cx } from '@/lib/utils';
@@ -17,8 +17,12 @@ interface SidebarProps {
 const baseNav = [
   { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { href: '/chat', label: 'Chat', icon: Sparkles },
+  { href: '/quiz', label: 'Quiz & Tests', icon: ClipboardList },
   { href: '/practice', label: 'Practice', icon: PencilLine },
-  { href: '/progress', label: 'Progress', icon: BookOpen }
+  { href: '/analytics', label: 'Weak Areas', icon: BrainCircuit },
+  { href: '/reports', label: 'Reports', icon: FileText },
+  { href: '/progress', label: 'Progress', icon: BookOpen },
+  { href: '/profile' as Route, label: 'Profile', icon: UserRound }
 ] as const satisfies ReadonlyArray<{ href: Route; label: string; icon: typeof LayoutDashboard }>;
 
 export function DashboardSidebar({ profile }: SidebarProps) {

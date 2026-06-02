@@ -12,8 +12,8 @@ import { Input } from '@/components/ui/Input';
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 
 const loginSchema = z.object({
-  email: z.string().email('सही email लेख्नुहोस्'),
-  password: z.string().min(6, 'Password कम्तीमा 6 characters हुनुपर्छ')
+  email: z.string().email('Please enter a valid email'),
+  password: z.string().min(6, 'Password must be at least 6 characters')
 });
 
 type LoginForm = z.infer<typeof loginSchema>;
@@ -30,7 +30,7 @@ export default function LoginPage() {
       return;
     }
 
-    toast.success('स्वागत छ');
+    toast.success('Welcome back!');
     router.push('/dashboard');
     router.refresh();
   };
@@ -43,8 +43,8 @@ export default function LoginPage() {
             <span className="text-3xl font-bold text-brand-500">Zyvora</span>
             <span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-500">Tutor</span>
           </div>
-          <h1 className="text-2xl font-bold text-slate-900">लगइन गर्नुहोस्</h1>
-          <p className="mt-2 text-sm text-slate-500">आफ्नो account खोल्नुहोस् र पढाइ सुरु गर्नुहोस्।</p>
+          <h1 className="text-2xl font-bold text-slate-900">Log in to your account</h1>
+          <p className="mt-2 text-sm text-slate-500">Continue your study journey with Zyvora Tutor.</p>
         </div>
 
         <form className="space-y-4" onSubmit={handleSubmit(onSubmit)}>
@@ -59,14 +59,14 @@ export default function LoginPage() {
             {errors.password ? <p className="mt-1 text-xs text-red-600">{errors.password.message}</p> : null}
           </div>
           <Button type="submit" fullWidth disabled={isSubmitting}>
-            लगइन
+            Log in
           </Button>
         </form>
 
         <p className="mt-6 text-center text-sm text-slate-500">
-          Account छैन?{' '}
+          Don&apos;t have an account?{' '}
           <Link href="/signup" className="font-medium text-brand-500 hover:text-brand-600">
-            signup गर्नुहोस्
+            Sign up
           </Link>
         </p>
       </Card>

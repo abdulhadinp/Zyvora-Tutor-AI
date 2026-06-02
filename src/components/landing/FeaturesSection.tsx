@@ -1,13 +1,13 @@
-import { Brain, BookOpenText, Mic, ScanText, ShieldCheck, TrendingUp } from 'lucide-react';
+import { Brain, BookOpenText, BarChart3, Mic, ShieldCheck, TrendingUp } from 'lucide-react';
 import { Card } from '@/components/ui/Card';
 
 const features = [
-  { icon: Brain, title: 'Curriculum Locked', subtitle: 'NEB/HSEB only', description: 'Chapter-wise responses keep the tutor focused on exactly what the student is studying.' },
-  { icon: Mic, title: 'Voice Input', subtitle: 'Speak Nepali', description: 'Web Speech API lets students ask questions by voice without any external service.' },
-  { icon: TrendingUp, title: 'Progress Tracking', subtitle: 'Study smarter', description: 'Track chapters, questions asked, and revision momentum from the dashboard.' },
-  { icon: ShieldCheck, title: 'Safe and Scoped', subtitle: 'No off-topic drift', description: 'The assistant stays inside the selected subject and chapter scope every time.' },
-  { icon: BookOpenText, title: 'Past Questions', subtitle: 'Exam style practice', description: 'Use old questions and step-by-step explanations to prepare with confidence.' },
-  { icon: ScanText, title: 'Simple Nepali', subtitle: 'Easy to understand', description: 'Answers are written in clean Nepali with short sentences and mobile-friendly formatting.' }
+  { icon: Brain, title: 'Curriculum Locked', subtitle: 'NEB/HSEB only', description: 'Every response stays within your selected subject and chapter. No off-topic drift, no hallucinations outside syllabus.' },
+  { icon: Mic, title: 'Voice Input', subtitle: 'Speak to learn', description: 'Ask questions by voice using Web Speech API. Perfect for when typing feels slow or you want to practice pronunciation.' },
+  { icon: TrendingUp, title: 'Weak Area Detection', subtitle: 'Study smarter', description: 'AI identifies chapters where you score lowest and recommends focused revision with spaced repetition scheduling.' },
+  { icon: ShieldCheck, title: 'Quiz & Mock Tests', subtitle: 'Exam pattern', description: 'Timed quizzes matching NEB/HSEB format with instant grading, explanations, and progress tracking per attempt.' },
+  { icon: BookOpenText, title: 'Past Questions', subtitle: 'Real exam prep', description: 'Practice with actual past exam questions. Get step-by-step solutions and explanations for every answer.' },
+  { icon: BarChart3, title: 'Weekly Reports', subtitle: 'Track everything', description: 'AI-generated progress reports with accuracy stats, study time, recommendations, and a personalized weekly study plan.' }
 ];
 
 export function FeaturesSection() {
@@ -15,8 +15,8 @@ export function FeaturesSection() {
     <section id="features" className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8">
       <div className="mb-10 max-w-2xl">
         <p className="text-sm font-semibold uppercase tracking-[0.25em] text-brand-500">Features</p>
-        <h2 className="mt-3 text-3xl font-bold text-slate-900">Zyvora Tutor le ke garchha?</h2>
-        <p className="mt-4 text-lg leading-8 text-slate-600">Designed for Nepali students who need practical, chapter-specific help instead of generic chatbot answers.</p>
+        <h2 className="mt-3 text-3xl font-bold text-slate-900">Everything you need to ace your exams</h2>
+        <p className="mt-4 text-lg leading-8 text-slate-600">Not just another AI chatbot. Zyvora is a complete study system designed for Nepali students who want practical, chapter-specific help.</p>
       </div>
 
       <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">

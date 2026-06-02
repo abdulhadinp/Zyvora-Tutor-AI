@@ -12,9 +12,9 @@ import { Input } from '@/components/ui/Input';
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 
 const signupSchema = z.object({
-  full_name: z.string().min(2, 'पूरा नाम लेख्नुहोस्'),
-  email: z.string().email('सही email लेख्नुहोस्'),
-  password: z.string().min(6, 'Password कम्तीमा 6 characters हुनुपर्छ')
+  full_name: z.string().min(2, 'Please enter your full name'),
+  email: z.string().email('Please enter a valid email'),
+  password: z.string().min(6, 'Password must be at least 6 characters')
 });
 
 type SignupForm = z.infer<typeof signupSchema>;
@@ -51,7 +51,7 @@ export default function SignupPage() {
       return;
     }
 
-    toast.success(payload.mode === 'admin' ? 'Account बन्यो। तपाईंलाई तुरुन्त login गरियो।' : 'Account बन्यो। अब onboarding पूरा गर्नुहोस्।');
+    toast.success(payload.mode === 'admin' ? 'Account created. You are now logged in.' : 'Account created! Complete your onboarding next.');
     router.push('/onboarding');
     router.refresh();
   };
@@ -64,7 +64,7 @@ export default function SignupPage() {
             <span className="text-3xl font-bold text-brand-500">Zyvora</span>
             <span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-500">Tutor</span>
           </div>
-          <h1 className="text-2xl font-bold text-slate-900">Account बनाउनुहोस्</h1>
+          <h1 className="text-2xl font-bold text-slate-900">Create your account</h1>
           <p className="mt-2 text-sm text-slate-500">Email/password signup, no OTP or MFA required.</p>
         </div>
 
@@ -92,7 +92,7 @@ export default function SignupPage() {
         <p className="mt-6 text-center text-sm text-slate-500">
           Already have an account?{' '}
           <Link href="/login" className="font-medium text-brand-500 hover:text-brand-600">
-            लगइन गर्नुहोस्
+            Log in
           </Link>
         </p>
       </Card>

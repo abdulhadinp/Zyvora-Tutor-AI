@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import { ChatHistory } from '@/components/chat/ChatHistory';
 import { ChatInterface } from '@/components/chat/ChatInterface';
 import { SubjectChapterSelector } from '@/components/chat/SubjectChapterSelector';
 import { getChapters, getDefaultSubject } from '@/data/curriculum';
@@ -29,9 +30,28 @@ export function ChatWorkspace({ profile, initialSubject, initialChapter, initial
     setConversationId(crypto.randomUUID());
   };
 
+  const handleSelectConversation = (id: string, convSubject: string, convChapter: string) => {
+    setConversationId(id);
+    setSubject(convSubject);
+    setChapter(convChapter);
+  };
+
+  const handleNewChat = () => {
+    setConversationId(crypto.randomUUID());
+  };
+
   return (
-    <div className="grid gap-6 xl:grid-cols-[360px_minmax(0,1fr)]">
-      <SubjectChapterSelector userClass={profile.class} stream={profile.stream} onStart={handleStart} />
+    <div className="grid gap-6 xl:grid-cols-[280px_minmax(0,1fr)]">
+      <div className="space-y-4">
+        <SubjectChapterSelector userClass={profile.class} stream={profile.stream} onStart={handleStart} />
+        <div className="h-[400px] overflow-hidden rounded-2xl border border-slate-200 bg-white">
+          <ChatHistory
+            activeConversationId={conversationId}
+            onSelect={handleSelectConversation}
+            onNewChat={handleNewChat}
+          />
+        </div>
+      </div>
       <ChatInterface
         key={conversationId}
         conversationId={conversationId}
@@ -39,6 +59,7 @@ export function ChatWorkspace({ profile, initialSubject, initialChapter, initial
         chapter={chapter}
         studentClass={profile.class}
         studentName={profile.full_name}
+        language={profile.chat_language}
       />
     </div>
   );

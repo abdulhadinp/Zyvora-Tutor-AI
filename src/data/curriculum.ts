@@ -56,3 +56,11 @@ export function getDefaultSubject(userClass: 'SEE' | 'Plus2', stream?: string | 
   const subjects = getClassSubjects(userClass, stream);
   return Object.keys(subjects)[0] ?? '';
 }
+
+export function getFacultyOptions(userClass: 'SEE' | 'Plus2') {
+  if (userClass === 'SEE') {
+    return [];
+  }
+
+  return Object.keys(Plus2Curriculum);
+}

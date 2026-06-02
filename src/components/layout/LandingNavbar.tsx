@@ -25,13 +25,10 @@ export function LandingNavbar() {
 
         <div className="flex items-center gap-3">
           <Link href="/login" className="text-sm font-medium text-slate-600 hover:text-slate-900">
-            लगइन
+            Log in
           </Link>
-          <Link href="/signup" className="hidden rounded-lg bg-brand-500 px-4 py-2.5 text-sm font-medium text-white sm:inline-flex">
-            सुरु गर्नुहोस्
-          </Link>
-          <Link href="/signup" className="inline-flex rounded-lg bg-brand-500 px-4 py-2.5 text-sm font-medium text-white sm:hidden">
-            सुरु गर्नुहोस्
+          <Link href="/signup" className="rounded-lg bg-brand-500 px-4 py-2.5 text-sm font-medium text-white hover:bg-brand-600">
+            Get Started
           </Link>
         </div>
       </div>

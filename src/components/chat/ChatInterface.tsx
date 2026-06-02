@@ -1,12 +1,13 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { DefaultChatTransport } from 'ai';
 import { useChat } from '@ai-sdk/react';
-import { MessageSquareMore } from 'lucide-react';
+import { Lock, MessageSquareMore } from 'lucide-react';
 import { ChatInput } from '@/components/chat/ChatInput';
 import { MessageBubble } from '@/components/chat/MessageBubble';
 import { Card } from '@/components/ui/Card';
+import { formatTokenCount, isUnlimited, type TokenUsage } from '@/lib/tokens';
 
 interface ChatInterfaceProps {
   conversationId: string;
@@ -14,17 +15,69 @@ interface ChatInterfaceProps {
   chapter: string;
   studentClass: string;
   studentName: string;
+  language?: string;
 }
 
-export function ChatInterface({ conversationId, subject, chapter, studentClass, studentName }: ChatInterfaceProps) {
+export function ChatInterface({ conversationId, subject, chapter, studentClass, studentName, language }: ChatInterfaceProps) {
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const [input, setInput] = useState('');
+  const [tokenUsage, setTokenUsage] = useState<TokenUsage | null>(null);
+  const [isLocked, setIsLocked] = useState(false);
+  const [userScrolled, setUserScrolled] = useState(false);
+
   const transport = useMemo(
     () => new DefaultChatTransport({ api: '/api/chat' }),
     []
   );
   const { messages, sendMessage, status, error } = useChat({ transport });
-  const sendCurrentMessage = (text: string) =>
+
+  const fetchTokenUsage = useCallback(async () => {
+    try {
+      const res = await fetch('/api/tokens');
+      if (res.ok) {
+        const data = await res.json() as TokenUsage;
+        setTokenUsage(data);
+        setIsLocked(data.isLocked);
+      }
+    } catch {}
+  }, []);
+
+  useEffect(() => {
+    void fetchTokenUsage();
+  }, [fetchTokenUsage]);
+
+  // Refresh token count after each AI response
+  useEffect(() => {
+    if (status === 'ready' && messages.length > 0) {
+      void fetchTokenUsage();
+    }
+  }, [status, messages.length, fetchTokenUsage]);
+
+  // Auto-scroll: stay at bottom unless user scrolled up
+  useEffect(() => {
+    if (!userScrolled) {
+      messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    }
+  }, [messages, userScrolled]);
+
+  const handleScroll = useCallback(() => {
+    const container = scrollContainerRef.current;
+    if (!container) return;
+    const { scrollTop, scrollHeight, clientHeight } = container;
+    const isAtBottom = scrollHeight - scrollTop - clientHeight < 60;
+    setUserScrolled(!isAtBottom);
+  }, []);
+
+  // When streaming starts, snap back to bottom
+  useEffect(() => {
+    if (status === 'streaming') {
+      setUserScrolled(false);
+    }
+  }, [status]);
+
+  const sendCurrentMessage = (text: string) => {
+    if (isLocked) return;
     sendMessage(
       { text },
       {
@@ -33,14 +86,18 @@ export function ChatInterface({ conversationId, subject, chapter, studentClass, 
           subject,
           chapter,
           studentClass,
-          studentName
+          studentName,
+          language: language ?? 'english'
         }
       }
     );
+  };
 
-  useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages]);
+  const tokenPercent = tokenUsage
+    ? isUnlimited(tokenUsage.limit)
+      ? 0
+      : Math.min((tokenUsage.used / tokenUsage.limit) * 100, 100)
+    : 0;
 
   return (
     <Card className="flex h-[calc(100vh-10rem)] flex-col overflow-hidden p-0">
@@ -58,10 +115,14 @@ export function ChatInterface({ conversationId, subject, chapter, studentClass, 
         </div>
       </div>
 
-      <div className="flex-1 space-y-4 overflow-y-auto px-5 py-6">
+      <div
+        ref={scrollContainerRef}
+        onScroll={handleScroll}
+        className="flex-1 space-y-4 overflow-y-auto px-5 py-6"
+      >
         {messages.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 p-8 text-center text-sm text-slate-500">
-            Zyvora Tutor ले {studentName} लाई {subject} को {chapter} बारेमा guide गर्नेछ।
+            Zyvora Tutor will guide {studentName} on {subject} - {chapter}. Ask your first question below.
           </div>
         ) : null}
 
@@ -81,10 +142,20 @@ export function ChatInterface({ conversationId, subject, chapter, studentClass, 
         <div ref={messagesEndRef} />
       </div>
 
+      {isLocked && (
+        <div className="border-t border-red-200 bg-red-50 px-5 py-3">
+          <div className="flex items-center gap-2 text-sm text-red-700">
+            <Lock className="h-4 w-4" />
+            <span className="font-medium">Monthly token limit reached.</span>
+            <span className="text-red-600">Upgrade your plan to continue chatting.</span>
+          </div>
+        </div>
+      )}
+
       <form
         onSubmit={(event) => {
           event.preventDefault();
-          if (input.trim()) {
+          if (input.trim() && !isLocked) {
             void sendCurrentMessage(input.trim());
             setInput('');
           }
@@ -94,15 +165,41 @@ export function ChatInterface({ conversationId, subject, chapter, studentClass, 
         <ChatInput
           input={input}
           setInput={setInput}
-          isLoading={status === 'streaming'}
+          isLoading={status === 'streaming' || isLocked}
           onSubmit={() => {
-            if (input.trim()) {
+            if (input.trim() && !isLocked) {
               void sendCurrentMessage(input.trim());
               setInput('');
             }
           }}
         />
       </form>
+
+      {/* Token usage bar */}
+      {tokenUsage && (
+        <div className="border-t border-slate-200 bg-slate-50 px-5 py-2">
+          <div className="flex items-center justify-between text-xs text-slate-500">
+            <span>
+              Tokens: {formatTokenCount(tokenUsage.used)} / {formatTokenCount(tokenUsage.limit)} used
+            </span>
+            <span>
+              {isUnlimited(tokenUsage.limit)
+                ? 'Unlimited plan'
+                : `${formatTokenCount(tokenUsage.remaining)} remaining`}
+            </span>
+          </div>
+          {!isUnlimited(tokenUsage.limit) && (
+            <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-slate-200">
+              <div
+                className={`h-full rounded-full transition-all ${
+                  tokenPercent > 90 ? 'bg-red-500' : tokenPercent > 70 ? 'bg-amber-500' : 'bg-brand-500'
+                }`}
+                style={{ width: `${tokenPercent}%` }}
+              />
+            </div>
+          )}
+        </div>
+      )}
     </Card>
   );
 }

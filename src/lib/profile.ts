@@ -1,4 +1,4 @@
-import type { UserClass, UserProfile, UserRole, UserStream } from '@/types';
+import type { ChatLanguage, UserClass, UserProfile, UserRole, UserStream } from '@/types';
 
 export const PROFILE_BASE_COLUMNS = [
   'id',
@@ -57,11 +57,11 @@ export function mapProfileRowToUserProfile(
 
   const metadata = userMetadata ?? {};
   const userClass =
-    toUserClass(row.class) ??
-    toUserClass(metadata.class) ??
     toUserClass(metadata.user_class) ??
+    toUserClass(metadata.class) ??
+    toUserClass(row.class) ??
     'SEE';
-  const stream = toUserStream(row.stream) ?? toUserStream(metadata.stream);
+  const stream = toUserStream(metadata.stream) ?? toUserStream(row.stream);
   const inferredCompleted = userClass === 'SEE' ? Boolean(row.full_name) : Boolean(row.full_name && stream);
   const onboardingCompleted =
     typeof row.onboarding_completed === 'boolean'
@@ -69,6 +69,10 @@ export function mapProfileRowToUserProfile(
       : typeof metadata.onboarding_completed === 'boolean'
         ? metadata.onboarding_completed
         : inferredCompleted;
+
+  const validLangs: ChatLanguage[] = ['english', 'nepali', 'english_nepali', 'english_nepali_devanagari'];
+  const rawLang = (metadata.chat_language as string) ?? 'english';
+  const chatLanguage: ChatLanguage = validLangs.includes(rawLang as ChatLanguage) ? (rawLang as ChatLanguage) : 'english';
 
   return {
     id: row.id ?? userId,
@@ -81,6 +85,7 @@ export function mapProfileRowToUserProfile(
     questions_used_today: row.questions_used_today ?? 0,
     questions_reset_date: row.questions_reset_date ?? new Date().toISOString().slice(0, 10),
     onboarding_completed: onboardingCompleted,
+    chat_language: chatLanguage,
     created_at: row.created_at ?? new Date().toISOString(),
     updated_at: row.updated_at ?? new Date().toISOString()
   };

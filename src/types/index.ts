@@ -1,6 +1,7 @@
 export type UserClass = 'SEE' | 'Plus2';
 export type UserStream = 'Science' | 'Management' | 'Humanities' | null;
 export type UserRole = 'student' | 'admin';
+export type ChatLanguage = 'english' | 'nepali' | 'english_nepali' | 'english_nepali_devanagari';
 
 export interface UserProfile {
   id: string;
@@ -13,6 +14,7 @@ export interface UserProfile {
   questions_used_today: number;
   questions_reset_date: string;
   onboarding_completed: boolean;
+  chat_language: ChatLanguage;
   created_at: string;
   updated_at: string;
 }

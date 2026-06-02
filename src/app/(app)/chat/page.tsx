@@ -28,7 +28,7 @@ export default async function ChatPage({ searchParams }: ChatPageProps) {
   if (profile.class === 'Plus2' && !profile.stream) {
     return (
       <div className="rounded-xl border border-slate-200 bg-white p-6 text-slate-600">
-        कृपया पहिले onboarding पूरा गर्नुहोस्।
+        Please complete onboarding first to select your faculty.
       </div>
     );
   }

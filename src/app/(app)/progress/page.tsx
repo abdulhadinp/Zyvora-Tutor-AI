@@ -42,7 +42,7 @@ export default function ProgressPage() {
   }, [progress]);
 
   if (!profile) {
-    return <Card>Progress data load हुँदैछ...</Card>;
+    return <Card>Loading progress data...</Card>;
   }
 
   const subjects = getClassSubjects(profile.class, profile.stream);

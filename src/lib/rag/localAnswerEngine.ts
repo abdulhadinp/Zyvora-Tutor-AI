@@ -148,6 +148,8 @@ function tryPastQuestionAnswer(query: string, knowledge: ChapterKnowledge): stri
 }
 
 export function shouldUseLocalAnswer(query: string): boolean {
+  if (process.env.NVIDIA_NIM_API_KEY) return false;
+
   const simplePatterns = [
     /^(?:what is|what are|define|definition|meaning|formula|formulas|example|list|name|state|write)\b/i,
     /\b(?:ko meaning|bhaneko|vaneko|k ho|ke ho)\b/i,

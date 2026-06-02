@@ -239,33 +239,50 @@ function buildQuestionAwareReply(
 ) {
   const text = userText.trim();
   const normalized = text.toLowerCase();
-  const conceptLead = ragContext?.knowledge.shortConceptNotes ?? '';
+  const knowledge = ragContext?.knowledge;
 
-  if (/\bwhat is metal\b|\bwhat are metals\b|\bmetal\b/.test(normalized) && /chemistry/i.test(subject + ' ' + chapter)) {
-    return `Chemistry · ${chapter}: Metals are elements that are usually shiny, hard, malleable, ductile, and good conductors of heat and electricity. If you want, I can also list common properties or examples.`;
+  const extractTerm = (q: string): string => {
+    return q.replace(/^(what is|what are|define|definition of|meaning of|explain|describe)\s+/i, '')
+      .replace(/[?.!]+$/, '').trim();
+  };
+
+  const term = extractTerm(normalized);
+
+  if (knowledge) {
+    for (const def of knowledge.definitions) {
+      const defLower = def.toLowerCase();
+      const defTerm = defLower.split(':')[0]?.trim() ?? '';
+      if (term && (defLower.includes(term) || defTerm.includes(term) || term.includes(defTerm))) {
+        return `**${subject} · ${chapter}**\n\n${def}`;
+      }
+    }
+
+    for (const formula of knowledge.formulas) {
+      if (term && formula.toLowerCase().includes(term)) {
+        return `**${subject} · ${chapter}**\n\nFormula: ${formula}\n\n${knowledge.shortConceptNotes}`;
+      }
+    }
+
+    for (const example of knowledge.examples) {
+      if (term && example.toLowerCase().includes(term)) {
+        return `**${subject} · ${chapter}**\n\n${example}`;
+      }
+    }
   }
 
-  if (/\bwhat is light\b|\blight\b/.test(normalized) && /science|physics/i.test(subject + ' ' + chapter)) {
-    return `${subject} · ${chapter}: Light is a form of energy that lets us see objects. It travels in a straight line and can reflect or refract.`;
+  if (/\bformula|formulas|all formulas\b/i.test(normalized) && knowledge?.formulas.length) {
+    return `**${subject} · ${chapter} — Formulas**\n\n${knowledge.formulas.map((f, i) => `${i + 1}. ${f}`).join('\n')}`;
   }
 
-  if (/\bwhat is\b|\bdefine\b|\bdefinition\b/.test(normalized)) {
-    return `${subject} · ${chapter}: ${conceptLead || `${chapter} is the chapter you selected, and your question is asking for a definition. Start with the core idea, then one example.`} If you want, I can give a simple one-line definition of "${text.replace(/^(what is|what are|define|definition of)\s+/i, '')}".`;
+  if (/\bexample|examples\b/i.test(normalized) && knowledge?.examples.length) {
+    return `**${subject} · ${chapter} — Examples**\n\n${knowledge.examples.map((e, i) => `${i + 1}. ${e}`).join('\n')}`;
   }
 
-  if (/\bwhy\b/.test(normalized)) {
-    return `${subject} · ${chapter}: Because this concept is part of ${chapter}, the key idea is to understand how it works before memorizing details. Ask the question again with one word removed, and I'll answer it directly.`;
+  if (knowledge?.shortConceptNotes && term) {
+    return `**${subject} · ${chapter}**\n\nYour question: "${text}"\n\n${knowledge.shortConceptNotes}\n\nNote: For a detailed answer to "${term}", the AI tutor needs to be connected. Please ensure the AI API key is configured for full answers.`;
   }
 
-  if (/\bhow\b/.test(normalized)) {
-    return `${subject} · ${chapter}: To solve this, break it into 3 steps: identify the concept, apply the rule, then check the result. If you send the exact chapter topic, I'll walk through it step by step.`;
-  }
-
-  if (conceptLead) {
-    return `${subject} · ${chapter}: ${conceptLead} I read your question as "${text}". If you want, I can turn this into a short exam-style answer or a step-by-step explanation.`;
-  }
-
-  return `${subject} · ${chapter}: I read your question as "${text}". I can answer it better if you ask one focused question about this chapter. Try starting with "what is", "why", or "how".`;
+  return `**${subject} · ${chapter}**\n\nYour question: "${text}"\n\nI don't have a specific answer for "${term}" in my local knowledge base. Please ensure the AI API key (NVIDIA_NIM_API_KEY) is set in your environment for full AI-powered responses.`;
 }
 
 function buildSSEResponse(text: string): string {
